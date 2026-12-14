@@ -26,8 +26,39 @@
  *
  * None of those is something the app can talk the printer out of: the
  * write is the printer's own business, and the protocol has no command to
- * skip it. What the app CAN do is notice the situation coming and say so,
- * rather than letting the print die with a number.
+ * skip it. The commands that might have been the lever — "set the label
+ * material" and "set the anti-counterfeit level" — exist in the protocol
+ * with an accepted-or-rejected answer, but nothing says what their values
+ * mean, and guessing at them against someone's printer is not a trade worth
+ * making.
+ *
+ * What the app CAN do is notice the situation coming and say so, rather than
+ * letting the print die with a number — and point at the way out, which is a
+ * procedure rather than a setting.
+ *
+ * The way out, for a roll with no tag: the printer reads the tag when the
+ * lid is closed, and after a successful read it keeps what it learned in
+ * memory. So a genuine NIIMBOT tag goes near the reader (outside the case,
+ * at the bottom, where the antenna is) for the moment the lid closes, and
+ * is taken away afterwards. The printer then prints on any thermal paper.
+ * It does not work with the official NIIMBOT app, which keeps the counter in
+ * the cloud; it does work with this one, because the printer talks to this
+ * browser and to nothing else.
+ *
+ * Two things follow from the tag being the source of the label's size as
+ * well as the counter, and both are the printer's own doing:
+ *
+ *   - a roll with no tag gives the printer no measurements to seek the gap
+ *     by, so the first label after the lid closes lands across two labels.
+ *     The printer's own positioning calibration fixes that, and the app
+ *     offers it as "find the label gap".
+ *   - with no tag read, the printer dims the print head, so the label comes
+ *     out faint. That one is in the firmware and cannot be reached from
+ *     here.
+ *
+ * A few firmware versions print without a tag at all, and which ones is a
+ * question of the printer rather than of the app. The library's own list of
+ * tested printers records it for some models, and not for others.
  */
 
 import type { HeartbeatData, RfidInfo } from "@mmote/niimbluelib";

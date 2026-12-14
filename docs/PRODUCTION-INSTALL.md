@@ -1119,7 +1119,67 @@ way.
     questions at once. Until then this is a gap in the reading, not in the
     app's handling of it.
 
-13. **The bare systemd deployment** (`deploy/systemd/labelbench.service`) is
+13. **A roll with no RFID tag — third-party stock — is refused with error
+    20, and there is a procedure rather than a setting for it.** Observed on
+    2026-11-18 with a D11 and 40 × 12 mm third-party labels with no tag in
+    the roll.
+
+    Every NIIMBOT roll carries a small NFC tag. It holds the label's size
+    and type and the number of labels left, and the printer reads it when the
+    **lid is closed** and writes the count back when a print finishes. No
+    tag means the printer has nothing to write to, and it refuses the job
+    with error 20 (`WriteRfidFail`).
+
+    The protocol has no command to skip the write. The commands that might
+    have been the lever — `SetLabelMaterial` (0x2d) and `SetAntiSetter`
+    (0x2f) — exist with an accepted-or-rejected answer, but nothing says
+    what their values mean, and guessing at them against someone's printer
+    is not a trade worth making.
+
+    **What works, with stock firmware and no change to the printer:** the
+    printer reads the tag when the lid closes and keeps what it learned in
+    memory, so the tag only has to be there for that moment.
+
+    1. Put a genuine NIIMBOT tag near the reader — outside the case, at the
+       bottom end, where the antenna is.
+    2. Open and close the lid. The printer reads the tag and keeps the
+       label's size and type in memory.
+    3. Take the tag away and load the third-party roll.
+
+    The printer then prints on any thermal paper. **It does not work with
+    the official NIIMBOT app**, which keeps the counter in the cloud — it
+    does work with this app, because the printer talks to this browser and
+    to nothing else. Leave the tag away until the printer is switched off
+    or the lid is opened again, or the prints made meanwhile are recorded
+    on it.
+
+    Two consequences of the tag being the source of the size as well as the
+    counter, both in the printer's own firmware:
+
+    - **The first label after the lid is closed lands across two labels**,
+      because there are no measurements to seek the gap by. The print
+      preview offers **"Find the label gap"**, which sends the printer's own
+      positioning calibration (0x8e) — it feeds the paper, finds the gap
+      and measures the pitch, so the next label lands where it should. It
+      costs a little paper.
+    - **Prints come out faint.** With no tag read, the printer dims the
+      print head. This is in the firmware and cannot be reached from the
+      app.
+
+    A few firmware versions print with no tag at all, and which ones is a
+    question of the printer rather than of the app. The library's own list
+    of tested printers records it for some models and not for others, and
+    the D11 in particular is listed with a warning: on the older firmware
+    (3.60 / hardware 3.01) it "prints fine only when the first heartbeat
+    packet is sent before print". Checking the printer's firmware version
+    is worth doing before a D11 is relied on.
+
+    For the record, the full-chip route exists too: patched firmware for
+    the B1 and the B21 Pro prints with no chip at all, at full darkness and
+    with correct first-label alignment. There is no such patch for the D11,
+    and flashing firmware is a hardware modification with its own risk.
+
+14. **The bare systemd deployment** (`deploy/systemd/labelbench.service`) is
     documented in the repository README and is not covered here. It needs
     `node_modules` present at runtime, not just `dist/`, because
     `better-sqlite3` is a native module tied to one Node ABI. It also needs

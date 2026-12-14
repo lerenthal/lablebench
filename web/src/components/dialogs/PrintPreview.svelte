@@ -41,6 +41,7 @@
   } from "$/utils/print_limits";
   import { logInfo } from "$/utils/app_log";
   import { printTaskForModel, resolveLabelType } from "$/utils/printer_profile";
+  import { alignPrinter } from "$/utils/printer_actions";
   import ParamLockButton from "$/components/basic/ParamLockButton.svelte";
   import { tr, type TranslationKey } from "$/utils/i18n";
   import { canvasPreprocess } from "$/utils/canvas_preprocess";
@@ -330,6 +331,25 @@
 
     if (printRequested && !error) {
       modalRef.hide();
+    }
+  };
+
+  /**
+   * Ask the printer to find the gap between labels.
+   *
+   * A roll with no tag gives the printer no measurements to seek by, so the
+   * first label after the lid is closed lands across two labels. This is the
+   * printer's own calibration, and it costs a little paper.
+   */
+  let aligning = $state(false);
+
+  const onAlign = async () => {
+    aligning = true;
+    try {
+      const ok = await alignPrinter($printerClient);
+      Toasts.message(ok ? $tr("printer.align.done") : $tr("printer.align.failed"));
+    } finally {
+      aligning = false;
     }
   };
 
@@ -688,6 +708,29 @@
           <span class="text-secondary">({tagWarning.detail})</span>
         {/if}
         <div class="small mt-1">{$tr("preview.tag_warning.hint")}</div>
+
+        <!--
+          A roll with no tag can still be used, and the way to use it is a
+          procedure rather than a setting: the printer reads a tag once, when
+          the lid closes, and keeps what it learned. So the tag goes near
+          the reader for that moment and away afterwards.
+        -->
+        <details class="mt-2">
+          <summary class="small">{$tr("printer.rfid.procedure.title")}</summary>
+          <div class="small mt-1" style="white-space: pre-line">{$tr("printer.rfid.procedure.steps")}</div>
+        </details>
+
+        <div class="mt-2">
+          <button
+            class="btn btn-sm btn-outline-secondary"
+            type="button"
+            disabled={aligning}
+            onclick={onAlign}
+            title={$tr("printer.align.hint")}>
+            <MdIcon icon="align_horizontal_center" />
+            {$tr("printer.align.button")}
+          </button>
+        </div>
       </div>
     {/if}
 

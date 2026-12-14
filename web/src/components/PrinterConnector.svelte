@@ -21,6 +21,7 @@
     rfidInfo,
   } from "$/stores/app";
   import { describeWrongPort, identifySerialPorts } from "$/utils/serial_identify";
+  import { alignPrinter } from "$/utils/printer_actions";
   import { logError, logInfo, logWarn } from "$/utils/app_log";
   import type { ConnectionType } from "$/types";
   import { tr } from "$/utils/i18n";
@@ -170,6 +171,25 @@
 
   const reset = async () => {
     await $printerClient.protocol.printerReset();
+  };
+
+  /**
+   * Ask the printer to feed the paper and find the gap between labels.
+   *
+   * A roll with no tag gives the printer nothing to seek by, so the first
+   * label after the lid is closed lands across two labels. This is the
+   * printer's own calibration.
+   */
+  let aligning = $state(false);
+
+  const align = async () => {
+    aligning = true;
+    try {
+      const ok = await alignPrinter($printerClient);
+      Toasts.message(ok ? $tr("printer.align.done") : $tr("printer.align.failed"));
+    } finally {
+      aligning = false;
+    }
   };
 
   const switchConnectionType = (c: ConnectionType) => {
@@ -348,6 +368,13 @@
           <button class="btn btn-sm btn-primary" onclick={startHeartbeat}>Heartbeat on</button>
           <button class="btn btn-sm btn-primary" onclick={stopHeartbeat}>Heartbeat off</button>
           <button class="btn btn-sm btn-primary" onclick={reset}>Reset</button>
+          <button
+            class="btn btn-sm btn-primary"
+            disabled={aligning}
+            onclick={align}
+            title={$tr("printer.align.hint")}>
+            {$tr("printer.align.button")}
+          </button>
         </div>
       </div>
     </div>
