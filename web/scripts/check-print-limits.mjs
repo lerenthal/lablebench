@@ -752,5 +752,30 @@ check(
   ["B1", "B1", "B1", "B1", "B1"],
 );
 
+// ---- where the printer refused, and what that says about the label.
+//
+// The tag write is the last thing a print does. So a refusal that lands
+// after the printer said the page was finished is about the count and not
+// about the label — and the app has to be able to say so, because "your
+// label did not print" and "your label printed and the counter did not
+// move" are very different things to hear.
+const { labelPrintedDespite } = await load(join(WEB, "src/utils/printer_errors.ts"));
+
+check(
+  "a refusal before the printer took the label means nothing printed",
+  labelPrintedDespite("init"),
+  false,
+);
+check(
+  "a refusal after the printer finished the label means it printed",
+  labelPrintedDespite("finished"),
+  true,
+);
+check(
+  "a refusal with the data in flight is not guessed at",
+  labelPrintedDespite("page"),
+  undefined,
+);
+
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

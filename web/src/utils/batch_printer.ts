@@ -30,7 +30,7 @@ import { allocateSerialValues } from "$/utils/dynamic_values";
 import type { SerialConfig } from "$/types";
 import { evaluateWidth, NIIMBOT_DPMM, printableWidthMm } from "$/utils/print_limits";
 import { logError, logInfo, logWarn } from "$/utils/app_log";
-import { isWriteRfidFail } from "$/utils/printer_errors";
+import { isWriteRfidFail, type PrintPhase } from "$/utils/printer_errors";
 import type { FabricJson, LabelProps } from "$/types";
 
 export type BatchRowStatus = "pending" | "printing" | "done" | "failed" | "skipped";
@@ -64,6 +64,14 @@ export interface BatchSink {
   /** Finish the batch and let the printer go. */
   close: () => Promise<void>;
   /**
+   * Where the last print had got when it failed.
+   *
+   * The runner reports a failure per row, and the wording for a refused tag
+   * write depends on whether the label came out — so a sink that knows
+   * says which it was.
+   */
+  lastPhase?: () => PrintPhase | undefined;
+  /**
    * The printer's own progress, when the printer reports it.
    *
    * Returns the function that stops listening.
@@ -90,7 +98,7 @@ export type BatchPrinterOptions = {
    * The batch runner has no translation table of its own, so the caller
    * passes the wording in.
    */
-  describeWriteRfidFail?: () => string;
+  describeWriteRfidFail?: (phase?: PrintPhase) => string;
   /**
    * The template's serial sequence, when it has one.
    *
@@ -123,6 +131,11 @@ export type NiimbotSinkOptions = {
 export const niimbotSink = (options: NiimbotSinkOptions): BatchSink => {
   let printTask: AbstractPrintTask | undefined;
 
+  // Where the print had got, so that a refusal can say whether the label
+  // came out. The printer pushes its error as an unsolicited packet, so it
+  // can land anywhere in the sequence.
+  let phase: PrintPhase = "init";
+
   return {
     open: async () => {
       options.client.stopHeartbeat();
@@ -151,7 +164,9 @@ export const niimbotSink = (options: NiimbotSinkOptions): BatchSink => {
         options.printDirection,
       );
 
+      phase = "page";
       await printTask.printPage(encoded, copies);
+      phase = "finished";
       await printTask.waitForPageFinished();
     },
 
@@ -165,6 +180,8 @@ export const niimbotSink = (options: NiimbotSinkOptions): BatchSink => {
 
       options.client.startHeartbeat();
     },
+
+    lastPhase: () => phase,
 
     onProgress: (callback) => {
       const printListener = (event: PrintProgressEvent) => {
@@ -335,7 +352,7 @@ export async function runBatch(
           // the user nothing about what to do next.
           error:
             isWriteRfidFail(e) && options.describeWriteRfidFail !== undefined
-              ? options.describeWriteRfidFail()
+              ? options.describeWriteRfidFail(sink.lastPhase?.())
               : message,
         });
       }

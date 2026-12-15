@@ -1136,6 +1136,29 @@ way.
     what their values mean, and guessing at them against someone's printer
     is not a trade worth making.
 
+    The same goes for `AntiFake` (0x0b) and `WriteRFID` (0x70). The
+    community's protocol notes describe the payload of around thirty
+    commands in full — density, label type, page size, print start, the
+    status poll, the tag read — and these four are the ones they leave
+    blank, with no format and no values. The library implements none of
+    them. So there is no known byte sequence that means "do not use the
+    tag", and the app will not send a guess at one.
+
+    **What the app can tell you is whether the label came out.** The
+    printer pushes its error as an unsolicited packet, so it can land
+    anywhere in the print sequence — but where it lands is the difference
+    between a failed job and a cosmetic complaint:
+
+    | The error lands | What it means |
+    | --- | --- |
+    | before the printer took the label | nothing printed |
+    | with the label's data in flight | check the printer; it may have printed |
+    | after the printer said the label was done | **the label printed** — only the count was not written |
+
+    The last case is worth knowing about: the tag write is the last thing a
+    print does, so a roll with no tag can still produce a perfectly good
+    label, with the counter simply not moving. Nothing was used up.
+
     **What works, with stock firmware and no change to the printer:** the
     printer reads the tag when the lid closes and keeps what it learned in
     memory, so the tag only has to be there for that moment.

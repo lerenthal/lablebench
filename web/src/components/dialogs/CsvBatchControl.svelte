@@ -484,7 +484,12 @@
             serialEnabled && serialVariable !== "" ? serialConfig() : undefined,
           headWidthMm: deviceHeadWidthMm,
           modelHeadWidthMm: headMmForModel(template.model),
-          describeWriteRfidFail: () => $tr("preview.error.write_rfid_fail"),
+          describeWriteRfidFail: (phase) =>
+            phase === "finished"
+              ? $tr("preview.error.write_rfid_fail.finished")
+              : phase === "page"
+                ? $tr("preview.error.write_rfid_fail.page")
+                : $tr("preview.error.write_rfid_fail.init"),
         },
         states,
         {

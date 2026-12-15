@@ -148,3 +148,41 @@ export const printerErrorCode = (error: unknown): number | undefined => {
 /** Whether an error is the printer failing to write to the roll's tag. */
 export const isWriteRfidFail = (error: unknown): boolean =>
   printerErrorCode(error) === WRITE_RFID_FAIL;
+
+/**
+ * How far the print had got when the printer refused.
+ *
+ * The printer pushes its error as an unsolicited packet, so it can arrive
+ * at any point in the sequence. Where it lands is the difference between
+ * "nothing came out" and "the label printed and only the count was not
+ * written" — which is the difference between a failed job and a cosmetic
+ * complaint.
+ */
+export type PrintPhase =
+  /** The printer was being told to start. Nothing had been sent to print. */
+  | "init"
+  /** The label's data was on its way to the printer. */
+  | "page"
+  /** The printer had said the label was finished. */
+  | "finished";
+
+/**
+ * Whether a label came out, given where the printer refused.
+ *
+ * A tag write happens when a print finishes, so an error that lands after
+ * the printer says the page is done is about the count and nothing else —
+ * the label is on the paper. An error that lands before any data was sent
+ * means nothing came out at all.
+ */
+export const labelPrintedDespite = (phase: PrintPhase): boolean | undefined => {
+  switch (phase) {
+    case "finished":
+      return true;
+    case "init":
+      return false;
+    case "page":
+      // The data was sent, but the printer may have refused before it
+      // printed. The app cannot tell, so it does not guess.
+      return undefined;
+  }
+};

@@ -16,6 +16,7 @@
   import {
     inspectRollTag,
     isWriteRfidFail,
+    type PrintPhase,
     type TagWarning,
   } from "$/utils/printer_errors";
   import {
@@ -269,6 +270,11 @@
 
     currentPrintTask = $printerClient.protocol.newPrintTask(taskName, opts);
 
+    // Where the print had got, so that a refusal can say whether the label
+    // came out. The printer pushes its error as an unsolicited packet, so it
+    // can land anywhere in the sequence.
+    let phase: PrintPhase = "init";
+
     try {
       await currentPrintTask.printInit();
 
@@ -287,7 +293,9 @@
           labelProps.printDirection,
         );
 
+        phase = "page";
         await currentPrintTask.printPage(encoded, params.quantity);
+        phase = "finished";
         await currentPrintTask.waitForPageFinished();
       } else {
         // A serial sequence means every copy is its own label, so each one
@@ -307,20 +315,22 @@
             labelProps.printDirection,
           );
 
+          phase = "page";
           await currentPrintTask.printPage(encoded, 1);
+          phase = "finished";
           await currentPrintTask.waitForPageFinished();
         }
       }
       await currentPrintTask.waitForFinished();
     } catch (e) {
-      error = describePrintFailure(e);
+      error = describePrintFailure(e, phase);
       console.error(e);
     }
 
     try {
       await endPrint();
     } catch (e) {
-      error = describePrintFailure(e);
+      error = describePrintFailure(e, "finished");
       console.error(e);
     }
 
@@ -359,9 +369,20 @@
    * Error 20 gets a sentence of its own, because the number on its own
    * tells the user nothing about what to do next.
    */
-  const describePrintFailure = (e: unknown): string => {
+  const describePrintFailure = (e: unknown, phase: PrintPhase): string => {
     if (isWriteRfidFail(e)) {
-      return $tr("preview.error.write_rfid_fail");
+      // The tag write is the last thing a print does, so where the refusal
+      // landed says whether the label came out. Saying so is the difference
+      // between a failed job and a label on the paper with a counter that
+      // did not move.
+      switch (phase) {
+        case "finished":
+          return $tr("preview.error.write_rfid_fail.finished");
+        case "page":
+          return $tr("preview.error.write_rfid_fail.page");
+        case "init":
+          return $tr("preview.error.write_rfid_fail.init");
+      }
     }
 
     return `${e}`;
