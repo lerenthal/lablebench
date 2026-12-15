@@ -1179,6 +1179,61 @@ way.
     with correct first-label alignment. There is no such patch for the D11,
     and flashing firmware is a hardware modification with its own risk.
 
+    ### With no genuine roll to hand
+
+    The procedure above needs one genuine tag, and a genuine roll is the
+    usual place to find one. It is not the only place, and it does not have
+    to be a roll at all.
+
+    **A tag can be provisioned.** [OpenRoll](https://openroll.cc/) generates
+    the tag data for any media you describe — width across the strip,
+    length along it, the gap, and the roll's count — and exports it in the
+    formats the common writers take: a raw `.bin`, a Proxmark `.eml`, a
+    Flipper `.nfc`, and a Chameleon card `.json`. It runs in a browser, and
+    it needs the UID of the tag you are about to write, so that the payload
+    matches the chip it goes on.
+
+    What you need is a **fresh blank NTAG213** (NTAG216 also works; NTAG215
+    is experimental). Blank tags are cheap — a pack of stickers costs a
+    couple of dollars — and a writer that can write raw memory:
+
+    - **An Android phone** does it in one place:
+      [niimbot-rfid-gen](https://github.com/SodaWithoutSparkles/niimbot-rfid-gen)
+      is an app that writes the roll data straight to a tag and reads it
+      back. It takes the media parameters or a preset, scans the tag for its
+      UID, and writes. Two warnings are normal and expected: *page 43 could
+      not be written* and *page 44 could not be written* — real NTAG21x
+      hardware refuses writes to the password and pack pages, and a tag
+      whose pages 5–34 came back confirmed is a good tag. It cannot set a
+      password, so the tag keeps whatever it had; a fresh tag with no
+      password configured answers any authentication, which is what the
+      printer uses.
+
+    - **A Flipper Zero or a Proxmark3** can also *emulate* a tag, which
+      means no tag at all. Dumps of genuine rolls are published at
+      [ywaf/niimbot_tag_dumps](https://github.com/ywaf/niimbot_tag_dumps)
+      — by size, so there is one for 12 × 40 mm, which is a D11's stock.
+      With a Proxmark3: `hf mfu eload -f t12-40-160.bin`, then open the
+      printer lid, hold the emulator between the top lid and the power
+      button, and close the lid.
+
+    Where the tag goes: anywhere the printer's antenna can read it when the
+    lid closes. Inside the roll's core is the obvious place, and on the
+    outside of the case near the antenna works too. The wiki puts the
+    antenna at the bottom end of the case.
+
+    Two things to know:
+
+    - **Use a fresh tag with a different factory UID**, not an old dump
+      rewritten. The printer remembers tag identities and their usage, and
+      will not let a counter simply rewind.
+    - **The official NIIMBOT app throttles a provisioned tag.** It checks
+      the tag's identity with NIIMBOT's own service, and an unrecognised
+      one gets slow, nearly white prints — even with a matching catalogue
+      barcode. The same tag prints normally through an alternative app,
+      which is what this one is: the printer talks to this browser and
+      nothing else, so there is no identity to check.
+
 14. **The bare systemd deployment** (`deploy/systemd/labelbench.service`) is
     documented in the repository README and is not covered here. It needs
     `node_modules` present at runtime, not just `dist/`, because
